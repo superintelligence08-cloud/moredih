@@ -1,0 +1,1779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Raft Survival - Ocean Adventure</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #1a4d6e;
+            touch-action: none;
+        }
+        
+        #gameCanvas {
+            display: block;
+            margin: 0 auto;
+            background: linear-gradient(180deg, #87CEEB 0%, #1a4d6e 100%);
+        }
+        
+        /* UI Overlay */
+        #uiOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        /* Status Bars */
+        #statusBars {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            pointer-events: auto;
+        }
+        
+        .status-bar {
+            width: 200px;
+            height: 25px;
+            background: rgba(0,0,0,0.6);
+            border-radius: 12px;
+            margin-bottom: 8px;
+            overflow: hidden;
+            border: 2px solid #333;
+            position: relative;
+        }
+        
+        .status-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+            border-radius: 10px;
+        }
+        
+        #healthFill { background: linear-gradient(90deg, #ff4444, #ff6b6b); }
+        #hungerFill { background: linear-gradient(90deg, #ff8c00, #ffa500); }
+        #thirstFill { background: linear-gradient(90deg, #4169E1, #6495ED); }
+        #energyFill { background: linear-gradient(90deg, #32CD32, #90EE90); }
+        #xpFill { background: linear-gradient(90deg, #9370DB, #BA55D3); }
+        
+        .status-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px black;
+        }
+        
+        /* Inventory */
+        #inventory {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.7);
+            border-radius: 10px;
+            padding: 10px;
+            pointer-events: auto;
+            border: 3px solid #8B4513;
+        }
+        
+        #inventory h3 {
+            color: #FFD700;
+            margin-bottom: 10px;
+            text-align: center;
+            text-shadow: 2px 2px 4px black;
+        }
+        
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 50px);
+            gap: 5px;
+        }
+        
+        .inventory-slot {
+            width: 50px;
+            height: 50px;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid #666;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .inventory-slot:hover {
+            background: rgba(255,255,255,0.3);
+            border-color: #FFD700;
+        }
+        
+        .inventory-slot.selected {
+            border-color: #00FF00;
+            box-shadow: 0 0 10px #00FF00;
+        }
+        
+        .item-icon {
+            font-size: 24px;
+        }
+        
+        .item-count {
+            font-size: 12px;
+            color: white;
+            font-weight: bold;
+        }
+        
+        /* Crafting Menu */
+        #craftingMenu {
+            position: absolute;
+            top: 50%;
+            right: 10px;
+            transform: translateY(-50%);
+            background: rgba(0,0,0,0.8);
+            border-radius: 10px;
+            padding: 15px;
+            pointer-events: auto;
+            border: 3px solid #8B4513;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        #craftingMenu h3 {
+            color: #FFD700;
+            margin-bottom: 10px;
+            text-align: center;
+            text-shadow: 2px 2px 4px black;
+        }
+        
+        .craft-item {
+            background: rgba(255,255,255,0.1);
+            border: 2px solid #666;
+            border-radius: 8px;
+            padding: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .craft-item:hover {
+            background: rgba(255,255,255,0.2);
+            border-color: #FFD700;
+        }
+        
+        .craft-item.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .craft-name {
+            color: white;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .craft-cost {
+            font-size: 11px;
+            color: #ccc;
+        }
+        
+        /* Minimap */
+        #minimap {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 150px;
+            height: 150px;
+            background: rgba(0,0,0,0.6);
+            border-radius: 50%;
+            border: 3px solid #8B4513;
+            overflow: hidden;
+        }
+        
+        #minimapCanvas {
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* Day/Night Indicator */
+        #dayNightIndicator {
+            position: absolute;
+            top: 170px;
+            right: 10px;
+            background: rgba(0,0,0,0.6);
+            border-radius: 10px;
+            padding: 10px;
+            color: white;
+            text-align: center;
+            border: 2px solid #8B4513;
+        }
+        
+        #weatherIndicator {
+            margin-top: 5px;
+            font-size: 24px;
+        }
+        
+        /* Controls */
+        #controls {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            pointer-events: auto;
+        }
+        
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(0,0,0,0.6);
+            border: 3px solid #8B4513;
+            border-radius: 50%;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            margin: 5px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        
+        .control-btn:hover {
+            background: rgba(255,255,255,0.2);
+            transform: scale(1.1);
+        }
+        
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+        
+        /* Messages */
+        #messageArea {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+        }
+        
+        .game-message {
+            background: rgba(0,0,0,0.8);
+            color: #FFD700;
+            padding: 20px 40px;
+            border-radius: 10px;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px black;
+            animation: fadeInOut 2s ease-in-out;
+            border: 3px solid #8B4513;
+        }
+        
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: scale(0.8); }
+            20% { opacity: 1; transform: scale(1); }
+            80% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0.8); }
+        }
+        
+        /* Start Screen */
+        #startScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #87CEEB 0%, #1a4d6e 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            pointer-events: auto;
+        }
+        
+        #startScreen h1 {
+            color: #FFD700;
+            font-size: 48px;
+            text-shadow: 3px 3px 6px black;
+            margin-bottom: 20px;
+        }
+        
+        #startScreen p {
+            color: white;
+            font-size: 18px;
+            margin-bottom: 30px;
+            text-align: center;
+            max-width: 600px;
+            text-shadow: 1px 1px 2px black;
+        }
+        
+        .start-btn {
+            background: linear-gradient(180deg, #228B22, #32CD32);
+            border: 4px solid #006400;
+            border-radius: 15px;
+            padding: 15px 50px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            text-shadow: 2px 2px 4px black;
+            transition: all 0.3s;
+        }
+        
+        .start-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 20px #00FF00;
+        }
+        
+        .instructions {
+            background: rgba(0,0,0,0.6);
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 30px;
+            color: white;
+            max-width: 500px;
+        }
+        
+        .instructions h3 {
+            color: #FFD700;
+            margin-bottom: 10px;
+        }
+        
+        .instructions ul {
+            text-align: left;
+            margin-left: 20px;
+        }
+        
+        .instructions li {
+            margin-bottom: 5px;
+        }
+        
+        /* Mobile Controls */
+        #mobileControls {
+            display: none;
+            position: absolute;
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            pointer-events: auto;
+        }
+        
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 50px);
+            grid-template-rows: repeat(3, 50px);
+            gap: 5px;
+        }
+        
+        .dpad-btn {
+            background: rgba(0,0,0,0.6);
+            border: 2px solid #8B4513;
+            border-radius: 10px;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        
+        .dpad-btn:active {
+            background: rgba(255,255,255,0.3);
+        }
+        
+        .dpad-up { grid-column: 2; grid-row: 1; }
+        .dpad-left { grid-column: 1; grid-row: 2; }
+        .dpad-right { grid-column: 3; grid-row: 2; }
+        .dpad-down { grid-column: 2; grid-row: 3; }
+        
+        @media (max-width: 768px) {
+            #mobileControls { display: block; }
+            .inventory-grid { grid-template-columns: repeat(5, 40px); }
+            .inventory-slot { width: 40px; height: 40px; }
+            .item-icon { font-size: 18px; }
+            #statusBars { transform: scale(0.8); transform-origin: top left; }
+        }
+        
+        /* Raft Build Menu */
+        #buildMenu {
+            position: absolute;
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            border-radius: 10px;
+            padding: 10px;
+            pointer-events: auto;
+            border: 3px solid #8B4513;
+            display: none;
+        }
+        
+        #buildMenu h3 {
+            color: #FFD700;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .build-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 60px);
+            gap: 5px;
+        }
+        
+        .build-item {
+            background: rgba(255,255,255,0.1);
+            border: 2px solid #666;
+            border-radius: 8px;
+            padding: 5px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        
+        .build-item:hover {
+            background: rgba(255,255,255,0.2);
+            border-color: #FFD700;
+        }
+        
+        .build-icon {
+            font-size: 28px;
+        }
+        
+        .build-name {
+            font-size: 10px;
+            color: white;
+        }
+        
+        /* Level Up Animation */
+        #levelUpOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+            pointer-events: auto;
+        }
+        
+        .levelUpContent {
+            text-align: center;
+            animation: levelUpPulse 0.5s ease-in-out infinite alternate;
+        }
+        
+        @keyframes levelUpPulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+        
+        .levelUpContent h2 {
+            color: #FFD700;
+            font-size: 48px;
+            text-shadow: 3px 3px 6px black;
+        }
+        
+        .levelUpContent p {
+            color: white;
+            font-size: 24px;
+        }
+        
+        /* Pause Menu */
+        #pauseMenu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 998;
+            pointer-events: auto;
+        }
+        
+        .pauseContent {
+            text-align: center;
+            background: rgba(0,0,0,0.9);
+            padding: 40px;
+            border-radius: 20px;
+            border: 4px solid #8B4513;
+        }
+        
+        .pauseContent h2 {
+            color: #FFD700;
+            font-size: 36px;
+            margin-bottom: 30px;
+        }
+        
+        .pause-btn {
+            background: linear-gradient(180deg, #4169E1, #6495ED);
+            border: 3px solid #000080;
+            border-radius: 10px;
+            padding: 15px 40px;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.2s;
+        }
+        
+        .pause-btn:hover {
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body>
+    <!-- Start Screen -->
+    <div id="startScreen">
+        <h1>🌊 Raft Survival 🌊</h1>
+        <p>Survive the endless ocean, gather resources, expand your raft, and uncover the mysteries of the sea!</p>
+        <button class="start-btn" onclick="startGame()">⚓ Start Adventure ⚓</button>
+        <div class="instructions">
+            <h3>Controls:</h3>
+            <ul>
+                <li><strong>WASD / Arrow Keys:</strong> Move raft</li>
+                <li><strong>E / Click:</strong> Collect resources / Interact</li>
+                <li><strong>C:</strong> Open crafting menu</li>
+                <li><strong>B:</strong> Open build menu</li>
+                <li><strong>Space:</strong> Use selected tool</li>
+                <li><strong>ESC:</strong> Pause game</li>
+                <li><strong>1-5:</strong> Select inventory slot</li>
+            </ul>
+        </div>
+    </div>
+    
+    <!-- Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+    
+    <!-- UI Overlay -->
+    <div id="uiOverlay">
+        <!-- Status Bars -->
+        <div id="statusBars">
+            <div class="status-bar">
+                <div id="healthFill" class="status-fill" style="width: 100%;"></div>
+                <span class="status-label">❤️ Health</span>
+            </div>
+            <div class="status-bar">
+                <div id="hungerFill" class="status-fill" style="width: 100%;"></div>
+                <span class="status-label">🍖 Hunger</span>
+            </div>
+            <div class="status-bar">
+                <div id="thirstFill" class="status-fill" style="width: 100%;"></div>
+                <span class="status-label">💧 Thirst</span>
+            </div>
+            <div class="status-bar">
+                <div id="energyFill" class="status-fill" style="width: 100%;"></div>
+                <span class="status-label">⚡ Energy</span>
+            </div>
+            <div class="status-bar">
+                <div id="xpFill" class="status-fill" style="width: 0%;"></div>
+                <span class="status-label">⭐ XP: <span id="levelDisplay">1</span></span>
+            </div>
+        </div>
+        
+        <!-- Minimap -->
+        <div id="minimap">
+            <canvas id="minimapCanvas"></canvas>
+        </div>
+        
+        <!-- Day/Night & Weather -->
+        <div id="dayNightIndicator">
+            <div id="timeDisplay">☀️ Day 1 - 12:00</div>
+            <div id="weatherIndicator">🌤️</div>
+        </div>
+        
+        <!-- Inventory -->
+        <div id="inventory">
+            <h3>🎒 Inventory</h3>
+            <div class="inventory-grid" id="inventoryGrid"></div>
+        </div>
+        
+        <!-- Crafting Menu -->
+        <div id="craftingMenu">
+            <h3>🔨 Crafting</h3>
+            <div id="craftingList"></div>
+        </div>
+        
+        <!-- Build Menu -->
+        <div id="buildMenu">
+            <h3>🏗️ Build Raft</h3>
+            <div class="build-grid" id="buildGrid"></div>
+        </div>
+        
+        <!-- Mobile Controls -->
+        <div id="mobileControls">
+            <div class="dpad">
+                <button class="dpad-btn dpad-up" ontouchstart="handleMobileInput('up')" ontouchend="stopMobileInput()">⬆️</button>
+                <button class="dpad-btn dpad-left" ontouchstart="handleMobileInput('left')" ontouchend="stopMobileInput()">⬅️</button>
+                <button class="dpad-btn dpad-right" ontouchstart="handleMobileInput('right')" ontouchend="stopMobileInput()">➡️</button>
+                <button class="dpad-btn dpad-down" ontouchstart="handleMobileInput('down')" ontouchend="stopMobileInput()">⬇️</button>
+            </div>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div id="controls">
+            <button class="control-btn" onclick="toggleCrafting()" title="Crafting">🔨</button>
+            <button class="control-btn" onclick="toggleBuild()" title="Build">🏗️</button>
+            <button class="control-btn" onclick="useTool()" title="Use Tool">⚔️</button>
+            <button class="control-btn" onclick="togglePause()" title="Pause">⏸️</button>
+        </div>
+        
+        <!-- Message Area -->
+        <div id="messageArea"></div>
+    </div>
+    
+    <!-- Level Up Overlay -->
+    <div id="levelUpOverlay">
+        <div class="levelUpContent">
+            <h2>🎉 LEVEL UP! 🎉</h2>
+            <p>You reached Level <span id="newLevel">2</span>!</p>
+            <p>New recipes unlocked!</p>
+            <button class="start-btn" onclick="closeLevelUp()">Continue</button>
+        </div>
+    </div>
+    
+    <!-- Pause Menu -->
+    <div id="pauseMenu">
+        <div class="pauseContent">
+            <h2>⏸️ PAUSED ⏸️</h2>
+            <button class="pause-btn" onclick="togglePause()">Resume</button>
+            <button class="pause-btn" onclick="saveGame()">💾 Save</button>
+            <button class="pause-btn" onclick="loadGame()">📂 Load</button>
+            <button class="pause-btn" onclick="resetGame()">🔄 New Game</button>
+        </div>
+    </div>
+
+    <script>
+        // ==================== GAME CONSTANTS ====================
+        const TILE_SIZE = 40;
+        const WORLD_SIZE = 10000;
+        const VIEWPORT_PADDING = 2;
+        
+        // Resources
+        const RESOURCES = {
+            WOOD: { name: 'Wood', icon: '🪵', color: '#8B4513' },
+            PLASTIC: { name: 'Plastic', icon: '🥤', color: '#FF69B4' },
+            ROPE: { name: 'Rope', icon: '🪢', color: '#DAA520' },
+            METAL: { name: 'Metal Scrap', icon: '⚙️', color: '#708090' },
+            FOOD: { name: 'Food Crate', icon: '📦', color: '#228B22' },
+            FISH_SMALL: { name: 'Small Fish', icon: '🐟', color: '#87CEEB' },
+            FISH_TUNA: { name: 'Tuna', icon: '🐠', color: '#FF6347' },
+            FISH_SALMON: { name: 'Salmon', icon: '🍣', color: '#FA8072' },
+            FISH_GOLDEN: { name: 'Golden Fish', icon: '👑', color: '#FFD700' },
+            TREASURE: { name: 'Treasure', icon: '💎', color: '#9370DB' },
+            PALM_LEAF: { name: 'Palm Leaf', icon: '🌴', color: '#2E8B57' },
+            STONE: { name: 'Stone', icon: '🪨', color: '#808080' },
+            SEAWATER: { name: 'Seawater', icon: '💧', color: '#4169E1' }
+        };
+        
+        // Crafting Recipes
+        const RECIPES = [
+            { id: 'hook', name: 'Hook', icon: '🎣', cost: { METAL: 2 }, type: 'tool', unlocks: ['fishingRod'] },
+            { id: 'fishingRod', name: 'Fishing Rod', icon: '🎣', cost: { WOOD: 5, ROPE: 3, hook: 1 }, type: 'tool', effect: 'fishing' },
+            { id: 'spear', name: 'Spear', icon: '🔱', cost: { WOOD: 8, METAL: 3 }, type: 'weapon', damage: 25 },
+            { id: 'axe', name: 'Axe', icon: '🪓', cost: { WOOD: 10, METAL: 5, ROPE: 2 }, type: 'tool', effect: 'chop' },
+            { id: 'waterPurifier', name: 'Water Purifier', icon: '💧', cost: { PLASTIC: 10, METAL: 5 }, type: 'station', production: 'freshWater' },
+            { id: 'cookingStation', name: 'Cooking Station', icon: '🍳', cost: { METAL: 15, STONE: 10 }, type: 'station', effect: 'cook' },
+            { id: 'storageBox', name: 'Storage Box', icon: '📦', cost: { WOOD: 20, ROPE: 5 }, type: 'storage', slots: 10 },
+            { id: 'lantern', name: 'Lantern', icon: '🏮', cost: { METAL: 5, ROPE: 3 }, type: 'light', radius: 150 },
+            { id: 'sail', name: 'Sail', icon: '⛵', cost: { ROPE: 15, PALM_LEAF: 20 }, type: 'upgrade', effect: 'speed' },
+            { id: 'anchor', name: 'Anchor', icon: '⚓', cost: { METAL: 20, ROPE: 10 }, type: 'utility', effect: 'stop' },
+            { id: 'farm', name: 'Farm Plot', icon: '🌱', cost: { WOOD: 15, STONE: 5 }, type: 'production', produces: 'food' },
+            { id: 'waterCollector', name: 'Water Collector', icon: '🪣', cost: { PLASTIC: 15, ROPE: 5 }, type: 'production', produces: 'water' },
+            { id: 'wall', name: 'Wall', icon: '🧱', cost: { WOOD: 10 }, type: 'decoration' },
+            { id: 'floor', name: 'Floor', icon: '🟫', cost: { WOOD: 5 }, type: 'expansion' }
+        ];
+        
+        // Enemies
+        const ENEMIES = {
+            SHARK: { name: 'Shark', icon: '🦈', health: 100, damage: 20, speed: 2, xp: 50 },
+            CRAB: { name: 'Crab', icon: '🦀', health: 30, damage: 5, speed: 1, xp: 15 },
+            PIRATE: { name: 'Pirate', icon: '🏴‍☠️', health: 80, damage: 15, speed: 1.5, xp: 40 },
+            SEA_SERPENT: { name: 'Sea Serpent', icon: '🐉', health: 300, damage: 40, speed: 2.5, xp: 200 },
+            KRAKEN: { name: 'Kraken', icon: '🐙', health: 500, damage: 50, speed: 1.8, xp: 500 }
+        };
+        
+        // Islands types
+        const ISLAND_TYPES = {
+            SMALL: { size: 3, trees: 5, stones: 3, treasure: 0 },
+            MEDIUM: { size: 5, trees: 10, stones: 6, treasure: 1 },
+            LARGE: { size: 8, trees: 20, stones: 12, treasure: 3 },
+            MYSTERIOUS: { size: 6, trees: 15, stones: 8, treasure: 5, special: true }
+        };
+        
+        // ==================== GAME STATE ====================
+        let gameState = {
+            running: false,
+            paused: false,
+            player: {
+                x: WORLD_SIZE / 2,
+                y: WORLD_SIZE / 2,
+                health: 100,
+                maxHealth: 100,
+                hunger: 100,
+                thirst: 100,
+                energy: 100,
+                level: 1,
+                xp: 0,
+                xpToNext: 100,
+                direction: 0
+            },
+            raft: {
+                tiles: [{x: 0, y: 0, type: 'floor'}],
+                buildings: [],
+                storage: {},
+                decorations: []
+            },
+            inventory: {},
+            equipped: null,
+            world: {
+                resources: [],
+                islands: [],
+                enemies: [],
+                particles: []
+            },
+            time: {
+                day: 1,
+                hour: 12,
+                minute: 0,
+                cycle: 'day'
+            },
+            weather: {
+                type: 'clear',
+                intensity: 0
+            },
+            flags: {
+                defeatedShark: false,
+                defeatedSerpent: false,
+                defeatedKraken: false,
+                foundLostIsland: false
+            }
+        };
+        
+        // Input state
+        let keys = {};
+        let mousePos = { x: 0, y: 0 };
+        let camera = { x: 0, y: 0 };
+        let selectedSlot = 0;
+        
+        // Canvas setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const minimapCanvas = document.getElementById('minimapCanvas');
+        const minimapCtx = minimapCanvas.getContext('2d');
+        
+        // ==================== INITIALIZATION ====================
+        function init() {
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            setupInputs();
+            initInventory();
+            initCrafting();
+            initBuildMenu();
+            generateWorld();
+        }
+        
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            minimapCanvas.width = 150;
+            minimapCanvas.height = 150;
+        }
+        
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            gameState.running = true;
+            gameLoop();
+            showMessage('🌊 Welcome to Raft Survival! 🌊');
+        }
+        
+        // ==================== INPUT HANDLING ====================
+        function setupInputs() {
+            document.addEventListener('keydown', (e) => {
+                keys[e.key.toLowerCase()] = true;
+                
+                if (e.key === 'Escape') togglePause();
+                if (e.key === 'c' || e.key === 'C') toggleCrafting();
+                if (e.key === 'b' || e.key === 'B') toggleBuild();
+                if (e.key === ' ') useTool();
+                if (e.key >= '1' && e.key <= '5') selectSlot(parseInt(e.key) - 1);
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                keys[e.key.toLowerCase()] = false;
+            });
+            
+            canvas.addEventListener('mousemove', (e) => {
+                mousePos.x = e.clientX;
+                mousePos.y = e.clientY;
+            });
+            
+            canvas.addEventListener('click', handleClick);
+        }
+        
+        function handleMobileInput(direction) {
+            switch(direction) {
+                case 'up': keys['w'] = true; break;
+                case 'down': keys['s'] = true; break;
+                case 'left': keys['a'] = true; break;
+                case 'right': keys['d'] = true; break;
+            }
+        }
+        
+        function stopMobileInput() {
+            keys['w'] = keys['s'] = keys['a'] = keys['d'] = false;
+        }
+        
+        function handleClick(e) {
+            if (!gameState.running || gameState.paused) return;
+            
+            const worldX = e.clientX + camera.x;
+            const worldY = e.clientY + camera.y;
+            
+            // Check for resource collection
+            collectNearestResource();
+        }
+        
+        // ==================== INVENTORY SYSTEM ====================
+        function initInventory() {
+            // Initialize empty inventory
+            for (let i = 0; i < 25; i++) {
+                gameState.inventory[i] = null;
+            }
+            updateInventoryUI();
+        }
+        
+        function addItem(itemType, count = 1) {
+            // Find empty slot or stack
+            for (let i = 0; i < 25; i++) {
+                if (gameState.inventory[i] && gameState.inventory[i].type === itemType) {
+                    gameState.inventory[i].count += count;
+                    updateInventoryUI();
+                    return true;
+                }
+            }
+            
+            // Find empty slot
+            for (let i = 0; i < 25; i++) {
+                if (!gameState.inventory[i]) {
+                    gameState.inventory[i] = {
+                        type: itemType,
+                        count: count,
+                        ...RESOURCES[itemType]
+                    };
+                    updateInventoryUI();
+                    return true;
+                }
+            }
+            
+            showMessage('Inventory full!');
+            return false;
+        }
+        
+        function removeItem(itemType, count = 1) {
+            for (let i = 0; i < 25; i++) {
+                if (gameState.inventory[i] && gameState.inventory[i].type === itemType) {
+                    gameState.inventory[i].count -= count;
+                    if (gameState.inventory[i].count <= 0) {
+                        gameState.inventory[i] = null;
+                    }
+                    updateInventoryUI();
+                    return true;
+                }
+            }
+            return false;
+        }
+        
+        function hasItems(cost) {
+            for (let item in cost) {
+                let found = false;
+                for (let i = 0; i < 25; i++) {
+                    if (gameState.inventory[i] && 
+                        (gameState.inventory[i].type === item || gameState.inventory[i].name === item) &&
+                        gameState.inventory[i].count >= cost[item]) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) return false;
+            }
+            return true;
+        }
+        
+        function consumeItems(cost) {
+            for (let item in cost) {
+                let needed = cost[item];
+                for (let i = 0; i < 25; i++) {
+                    if (gameState.inventory[i] && 
+                        (gameState.inventory[i].type === item || gameState.inventory[i].name === item)) {
+                        let take = Math.min(needed, gameState.inventory[i].count);
+                        gameState.inventory[i].count -= take;
+                        needed -= take;
+                        if (gameState.inventory[i].count <= 0) {
+                            gameState.inventory[i] = null;
+                        }
+                        if (needed <= 0) break;
+                    }
+                }
+            }
+            updateInventoryUI();
+        }
+        
+        function selectSlot(slot) {
+            selectedSlot = slot;
+            updateInventoryUI();
+        }
+        
+        function updateInventoryUI() {
+            const grid = document.getElementById('inventoryGrid');
+            grid.innerHTML = '';
+            
+            for (let i = 0; i < 25; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'inventory-slot' + (i === selectedSlot ? ' selected' : '');
+                slot.onclick = () => selectSlot(i);
+                
+                if (gameState.inventory[i]) {
+                    slot.innerHTML = `
+                        <span class="item-icon">${gameState.inventory[i].icon}</span>
+                        <span class="item-count">${gameState.inventory[i].count}</span>
+                    `;
+                }
+                
+                grid.appendChild(slot);
+            }
+        }
+        
+        // ==================== CRAFTING SYSTEM ====================
+        function initCrafting() {
+            updateCraftingUI();
+        }
+        
+        function updateCraftingUI() {
+            const list = document.getElementById('craftingList');
+            list.innerHTML = '';
+            
+            RECIPES.forEach(recipe => {
+                const canCraft = hasItems(recipe.cost);
+                const item = document.createElement('div');
+                item.className = 'craft-item' + (canCraft ? '' : ' disabled');
+                item.innerHTML = `
+                    <div class="craft-name">${recipe.icon} ${recipe.name}</div>
+                    <div class="craft-cost">${formatCost(recipe.cost)}</div>
+                `;
+                
+                if (canCraft) {
+                    item.onclick = () => craftItem(recipe);
+                }
+                
+                list.appendChild(item);
+            });
+        }
+        
+        function formatCost(cost) {
+            return Object.entries(cost).map(([item, amount]) => {
+                const res = RESOURCES[item] || { icon: '❓', name: item };
+                return `${res.icon}${amount}`;
+            }).join(' ');
+        }
+        
+        function craftItem(recipe) {
+            if (!hasItems(recipe.cost)) {
+                showMessage("Not enough resources!");
+                return;
+            }
+            
+            consumeItems(recipe.cost);
+            addItem(recipe.id.toUpperCase(), 1);
+            showMessage(`Crafted ${recipe.name}!`);
+            addXP(10);
+            updateCraftingUI();
+        }
+        
+        function toggleCrafting() {
+            const menu = document.getElementById('craftingMenu');
+            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+        }
+        
+        // ==================== BUILD SYSTEM ====================
+        function initBuildMenu() {
+            const grid = document.getElementById('buildGrid');
+            const buildItems = RECIPES.filter(r => ['expansion', 'decoration', 'production', 'storage'].includes(r.type));
+            
+            buildItems.forEach(recipe => {
+                const item = document.createElement('div');
+                item.className = 'build-item';
+                item.innerHTML = `
+                    <div class="build-icon">${recipe.icon}</div>
+                    <div class="build-name">${recipe.name}</div>
+                `;
+                item.onclick = () => placeBuilding(recipe);
+                grid.appendChild(item);
+            });
+        }
+        
+        function toggleBuild() {
+            const menu = document.getElementById('buildMenu');
+            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+        }
+        
+        function placeBuilding(recipe) {
+            if (!hasItems(recipe.cost)) {
+                showMessage("Not enough resources!");
+                return;
+            }
+            
+            // Place at raft center for now
+            gameState.raft.buildings.push({
+                type: recipe.id,
+                x: 0,
+                y: 0,
+                ...recipe
+            });
+            
+            consumeItems(recipe.cost);
+            showMessage(`Built ${recipe.name}!`);
+            addXP(25);
+        }
+        
+        // ==================== WORLD GENERATION ====================
+        function generateWorld() {
+            // Generate resources around player
+            for (let i = 0; i < 500; i++) {
+                gameState.world.resources.push({
+                    x: Math.random() * WORLD_SIZE,
+                    y: Math.random() * WORLD_SIZE,
+                    type: getRandomResourceType(),
+                    collected: false
+                });
+            }
+            
+            // Generate islands
+            for (let i = 0; i < 50; i++) {
+                generateIsland();
+            }
+        }
+        
+        function getRandomResourceType() {
+            const types = ['WOOD', 'PLASTIC', 'ROPE', 'METAL', 'FOOD'];
+            const weights = [40, 25, 15, 10, 10];
+            const total = weights.reduce((a, b) => a + b, 0);
+            let random = Math.random() * total;
+            
+            for (let i = 0; i < types.length; i++) {
+                random -= weights[i];
+                if (random <= 0) return types[i];
+            }
+            return types[0];
+        }
+        
+        function generateIsland() {
+            const types = Object.keys(ISLAND_TYPES);
+            const weights = [50, 30, 15, 5];
+            const total = weights.reduce((a, b) => a + b, 0);
+            let random = Math.random() * total;
+            let type = 'SMALL';
+            
+            for (let i = 0; i < types.length; i++) {
+                random -= weights[i];
+                if (random <= 0) {
+                    type = types[i];
+                    break;
+                }
+            }
+            
+            const islandData = ISLAND_TYPES[type];
+            const island = {
+                x: Math.random() * WORLD_SIZE,
+                y: Math.random() * WORLD_SIZE,
+                type: type,
+                size: islandData.size,
+                trees: islandData.trees,
+                stones: islandData.stones,
+                treasure: islandData.treasure,
+                special: islandData.special || false,
+                cleared: false
+            };
+            
+            gameState.world.islands.push(island);
+        }
+        
+        function spawnEnemy(type) {
+            const enemyData = ENEMIES[type];
+            gameState.world.enemies.push({
+                type: type,
+                x: gameState.player.x + (Math.random() - 0.5) * 1000,
+                y: gameState.player.y + (Math.random() - 0.5) * 1000,
+                health: enemyData.health,
+                maxHealth: enemyData.health,
+                ...enemyData
+            });
+        }
+        
+        // ==================== GAME LOOP ====================
+        function gameLoop() {
+            if (!gameState.running) return;
+            
+            if (!gameState.paused) {
+                update();
+                render();
+                updateTime();
+                updateWeather();
+                updateSurvivalStats();
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function update() {
+            // Player movement
+            let dx = 0, dy = 0;
+            const speed = 3;
+            
+            if (keys['w'] || keys['arrowup']) dy = -speed;
+            if (keys['s'] || keys['arrowdown']) dy = speed;
+            if (keys['a'] || keys['arrowleft']) dx = -speed;
+            if (keys['d'] || keys['arrowright']) dx = speed;
+            
+            if (dx !== 0 || dy !== 0) {
+                gameState.player.x += dx;
+                gameState.player.y += dy;
+                gameState.player.direction = Math.atan2(dy, dx);
+            }
+            
+            // Update camera
+            camera.x = gameState.player.x - canvas.width / 2;
+            camera.y = gameState.player.y - canvas.height / 2;
+            
+            // Update enemies
+            updateEnemies();
+            
+            // Update particles
+            updateParticles();
+            
+            // Check resource collection
+            checkResourceCollection();
+        }
+        
+        function updateEnemies() {
+            gameState.world.enemies.forEach((enemy, index) => {
+                const dx = gameState.player.x - enemy.x;
+                const dy = gameState.player.y - enemy.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist < 500) {
+                    // Chase player
+                    enemy.x += (dx / dist) * enemy.speed;
+                    enemy.y += (dy / dist) * enemy.speed;
+                    
+                    // Attack player
+                    if (dist < 30) {
+                        if (Math.random() < 0.02) {
+                            gameState.player.health -= enemy.damage;
+                            createParticle(enemy.x, enemy.y, '❤️', 10);
+                            checkDeath();
+                        }
+                    }
+                }
+            });
+        }
+        
+        function updateParticles() {
+            gameState.world.particles = gameState.world.particles.filter(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                p.vy += 0.1; // gravity
+                return p.life > 0;
+            });
+        }
+        
+        function createParticle(x, y, icon, life = 30) {
+            gameState.world.particles.push({
+                x, y, icon, life,
+                vx: (Math.random() - 0.5) * 4,
+                vy: -Math.random() * 4
+            });
+        }
+        
+        function checkResourceCollection() {
+            gameState.world.resources.forEach(res => {
+                if (res.collected) return;
+                
+                const dx = gameState.player.x - res.x;
+                const dy = gameState.player.y - res.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist < 50) {
+                    res.collected = true;
+                    addItem(res.type, 1);
+                    createParticle(res.x, res.y, RESOURCES[res.type].icon);
+                    addXP(5);
+                }
+            });
+        }
+        
+        function collectNearestResource() {
+            let nearest = null;
+            let minDist = 100;
+            
+            gameState.world.resources.forEach(res => {
+                if (res.collected) return;
+                
+                const dx = gameState.player.x - res.x;
+                const dy = gameState.player.y - res.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist < minDist) {
+                    minDist = dist;
+                    nearest = res;
+                }
+            });
+            
+            if (nearest) {
+                nearest.collected = true;
+                addItem(nearest.type, 1);
+                createParticle(nearest.x, nearest.y, RESOURCES[nearest.type].icon);
+                addXP(5);
+            }
+        }
+        
+        function useTool() {
+            if (!gameState.equipped) {
+                showMessage('No tool equipped!');
+                return;
+            }
+            
+            // Tool usage logic
+            const tool = gameState.equipped;
+            createParticle(
+                gameState.player.x + Math.cos(gameState.player.direction) * 40,
+                gameState.player.y + Math.sin(gameState.player.direction) * 40,
+                '✨'
+            );
+            
+            // Check for enemies in range
+            gameState.world.enemies.forEach((enemy, index) => {
+                const dx = enemy.x - gameState.player.x;
+                const dy = enemy.y - gameState.player.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist < 80 && tool.damage) {
+                    enemy.health -= tool.damage;
+                    createParticle(enemy.x, enemy.y, '💥');
+                    
+                    if (enemy.health <= 0) {
+                        gameState.world.enemies.splice(index, 1);
+                        addXP(enemy.xp);
+                        showMessage(`Defeated ${enemy.name}!`);
+                        
+                        // Check boss defeats
+                        if (enemy.type === 'SHARK') gameState.flags.defeatedShark = true;
+                        if (enemy.type === 'SEA_SERPENT') gameState.flags.defeatedSerpent = true;
+                        if (enemy.type === 'KRAKEN') gameState.flags.defeatedKraken = true;
+                    }
+                }
+            });
+        }
+        
+        // ==================== SURVIVAL STATS ====================
+        function updateSurvivalStats() {
+            // Decrease hunger and thirst over time
+            gameState.player.hunger -= 0.01;
+            gameState.player.thirst -= 0.02;
+            gameState.player.energy -= 0.005;
+            
+            // Clamp values
+            gameState.player.hunger = Math.max(0, gameState.player.hunger);
+            gameState.player.thirst = Math.max(0, gameState.player.thirst);
+            gameState.player.energy = Math.max(0, gameState.player.energy);
+            
+            // Damage from starvation/dehydration
+            if (gameState.player.hunger <= 0) gameState.player.health -= 0.05;
+            if (gameState.player.thirst <= 0) gameState.player.health -= 0.1;
+            
+            gameState.player.health = Math.max(0, gameState.player.health);
+            
+            updateStatusBars();
+        }
+        
+        function updateStatusBars() {
+            document.getElementById('healthFill').style.width = `${gameState.player.health}%`;
+            document.getElementById('hungerFill').style.width = `${gameState.player.hunger}%`;
+            document.getElementById('thirstFill').style.width = `${gameState.player.thirst}%`;
+            document.getElementById('energyFill').style.width = `${gameState.player.energy}%`;
+            document.getElementById('xpFill').style.width = `${(gameState.player.xp / gameState.player.xpToNext) * 100}%`;
+            document.getElementById('levelDisplay').textContent = gameState.player.level;
+        }
+        
+        function addXP(amount) {
+            gameState.player.xp += amount;
+            
+            if (gameState.player.xp >= gameState.player.xpToNext) {
+                levelUp();
+            }
+            
+            updateStatusBars();
+        }
+        
+        function levelUp() {
+            gameState.player.level++;
+            gameState.player.xp -= gameState.player.xpToNext;
+            gameState.player.xpToNext = Math.floor(gameState.player.xpToNext * 1.5);
+            gameState.player.maxHealth += 10;
+            gameState.player.health = gameState.player.maxHealth;
+            
+            document.getElementById('newLevel').textContent = gameState.player.level;
+            document.getElementById('levelUpOverlay').style.display = 'flex';
+            showMessage(`🎉 Level ${gameState.player.level}! 🎉`);
+        }
+        
+        function closeLevelUp() {
+            document.getElementById('levelUpOverlay').style.display = 'none';
+        }
+        
+        function checkDeath() {
+            if (gameState.player.health <= 0) {
+                showMessage('☠️ You died! ☠️');
+                setTimeout(() => {
+                    resetGame();
+                }, 2000);
+            }
+        }
+        
+        // ==================== TIME & WEATHER ====================
+        function updateTime() {
+            gameState.time.minute += 0.1;
+            
+            if (gameState.time.minute >= 60) {
+                gameState.time.minute = 0;
+                gameState.time.hour++;
+            }
+            
+            if (gameState.time.hour >= 24) {
+                gameState.time.hour = 0;
+                gameState.time.day++;
+            }
+            
+            // Determine day/night cycle
+            if (gameState.time.hour >= 6 && gameState.time.hour < 18) {
+                gameState.time.cycle = 'day';
+            } else {
+                gameState.time.cycle = 'night';
+            }
+            
+            // Update display
+            const timeStr = `${gameState.time.hour.toString().padStart(2, '0')}:${gameState.time.minute.toString().padStart(2, '0')}`;
+            const icon = gameState.time.cycle === 'day' ? '☀️' : '🌙';
+            document.getElementById('timeDisplay').textContent = `${icon} Day ${gameState.time.day} - ${timeStr}`;
+        }
+        
+        function updateWeather() {
+            const weathers = ['clear', 'rain', 'storm', 'fog'];
+            const weights = [70, 15, 10, 5];
+            
+            if (Math.random() < 0.001) {
+                const total = weights.reduce((a, b) => a + b, 0);
+                let random = Math.random() * total;
+                
+                for (let i = 0; i < weathers.length; i++) {
+                    random -= weights[i];
+                    if (random <= 0) {
+                        gameState.weather.type = weathers[i];
+                        break;
+                    }
+                }
+                
+                gameState.weather.intensity = Math.random();
+                updateWeatherDisplay();
+            }
+        }
+        
+        function updateWeatherDisplay() {
+            const icons = {
+                'clear': '🌤️',
+                'rain': '🌧️',
+                'storm': '⛈️',
+                'fog': '🌫️'
+            };
+            document.getElementById('weatherIndicator').textContent = icons[gameState.weather.type];
+        }
+        
+        // ==================== RENDERING ====================
+        function render() {
+            // Clear canvas
+            ctx.fillStyle = getOceanColor();
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Apply camera transform
+            ctx.save();
+            ctx.translate(-camera.x, -camera.y);
+            
+            // Draw world boundaries
+            ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+            
+            // Draw resources
+            drawResources();
+            
+            // Draw islands
+            drawIslands();
+            
+            // Draw raft
+            drawRaft();
+            
+            // Draw enemies
+            drawEnemies();
+            
+            // Draw player
+            drawPlayer();
+            
+            // Draw particles
+            drawParticles();
+            
+            ctx.restore();
+            
+            // Draw minimap
+            drawMinimap();
+            
+            // Apply weather effects
+            applyWeatherEffects();
+        }
+        
+        function getOceanColor() {
+            if (gameState.time.cycle === 'night') {
+                return '#0a1628';
+            }
+            
+            switch(gameState.weather.type) {
+                case 'storm': return '#1a3a5c';
+                case 'rain': return '#2a5a7c';
+                case 'fog': return '#3a6a8c';
+                default: return '#1a4d6e';
+            }
+        }
+        
+        function drawResources() {
+            gameState.world.resources.forEach(res => {
+                if (res.collected) return;
+                
+                // Only draw visible resources
+                if (res.x < camera.x - 50 || res.x > camera.x + canvas.width + 50 ||
+                    res.y < camera.y - 50 || res.y > camera.y + canvas.height + 50) return;
+                
+                const resource = RESOURCES[res.type];
+                ctx.font = '30px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(resource.icon, res.x, res.y);
+                
+                // Glow effect
+                ctx.shadowColor = resource.color;
+                ctx.shadowBlur = 10;
+                ctx.fillText(resource.icon, res.x, res.y);
+                ctx.shadowBlur = 0;
+            });
+        }
+        
+        function drawIslands() {
+            gameState.world.islands.forEach(island => {
+                // Only draw visible islands
+                if (island.x < camera.x - 500 || island.x > camera.x + canvas.width + 500 ||
+                    island.y < camera.y - 500 || island.y > camera.y + canvas.height + 500) return;
+                
+                // Draw island base
+                const gradient = ctx.createRadialGradient(
+                    island.x, island.y, 0,
+                    island.x, island.y, island.size * TILE_SIZE
+                );
+                gradient.addColorStop(0, '#DEB887');
+                gradient.addColorStop(1, '#8B7355');
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(island.x, island.y, island.size * TILE_SIZE, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Draw trees
+                for (let i = 0; i < island.trees; i++) {
+                    const angle = (i / island.trees) * Math.PI * 2;
+                    const r = (island.size * TILE_SIZE * 0.6) * Math.random();
+                    const tx = island.x + Math.cos(angle) * r;
+                    const ty = island.y + Math.sin(angle) * r;
+                    ctx.font = '25px Arial';
+                    ctx.fillText('🌴', tx, ty);
+                }
+                
+                // Draw stones
+                for (let i = 0; i < island.stones; i++) {
+                    const angle = (i / island.stones) * Math.PI * 2;
+                    const r = (island.size * TILE_SIZE * 0.4) * Math.random();
+                    const sx = island.x + Math.cos(angle) * r;
+                    const sy = island.y + Math.sin(angle) * r;
+                    ctx.font = '20px Arial';
+                    ctx.fillText('🪨', sx, sy);
+                }
+                
+                // Special island indicator
+                if (island.special) {
+                    ctx.font = '40px Arial';
+                    ctx.fillText('✨', island.x, island.y - island.size * TILE_SIZE);
+                }
+            });
+        }
+        
+        function drawRaft() {
+            // Draw raft tiles
+            gameState.raft.tiles.forEach(tile => {
+                const x = gameState.player.x + tile.x * TILE_SIZE;
+                const y = gameState.player.y + tile.y * TILE_SIZE;
+                
+                ctx.fillStyle = '#8B4513';
+                ctx.fillRect(x - TILE_SIZE/2, y - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+                ctx.strokeStyle = '#654321';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x - TILE_SIZE/2, y - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+            });
+            
+            // Draw buildings
+            gameState.raft.buildings.forEach(building => {
+                const x = gameState.player.x + building.x * TILE_SIZE;
+                const y = gameState.player.y + building.y * TILE_SIZE;
+                
+                ctx.font = '30px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(building.icon, x, y);
+            });
+        }
+        
+        function drawEnemies() {
+            gameState.world.enemies.forEach(enemy => {
+                // Only draw visible enemies
+                if (enemy.x < camera.x - 50 || enemy.x > camera.x + canvas.width + 50 ||
+                    enemy.y < camera.y - 50 || enemy.y > camera.y + canvas.height + 50) return;
+                
+                ctx.font = '40px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(enemy.icon, enemy.x, enemy.y);
+                
+                // Health bar
+                const barWidth = 50;
+                const barHeight = 5;
+                ctx.fillStyle = '#333';
+                ctx.fillRect(enemy.x - barWidth/2, enemy.y - 35, barWidth, barHeight);
+                ctx.fillStyle = '#ff4444';
+                ctx.fillRect(enemy.x - barWidth/2, enemy.y - 35, barWidth * (enemy.health / enemy.maxHealth), barHeight);
+            });
+        }
+        
+        function drawPlayer() {
+            const x = gameState.player.x;
+            const y = gameState.player.y;
+            
+            // Draw player character
+            ctx.font = '40px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(gameState.player.direction);
+            ctx.fillText('🧑', 0, 0);
+            ctx.restore();
+            
+            // Draw selection indicator
+            ctx.strokeStyle = '#00FF00';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(x, y, 25, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        
+        function drawParticles() {
+            gameState.world.particles.forEach(p => {
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.globalAlpha = p.life / 30;
+                ctx.fillText(p.icon, p.x, p.y);
+                ctx.globalAlpha = 1;
+            });
+        }
+        
+        function drawMinimap() {
+            minimapCtx.fillStyle = '#1a4d6e';
+            minimapCtx.fillRect(0, 0, 150, 150);
+            
+            const scale = 150 / WORLD_SIZE;
+            
+            // Draw player
+            minimapCtx.fillStyle = '#00FF00';
+            minimapCtx.beginPath();
+            minimapCtx.arc(
+                gameState.player.x * scale,
+                gameState.player.y * scale,
+                4, 0, Math.PI * 2
+            );
+            minimapCtx.fill();
+            
+            // Draw nearby resources
+            minimapCtx.fillStyle = '#FFFF00';
+            gameState.world.resources.forEach(res => {
+                if (!res.collected) {
+                    const dx = res.x - gameState.player.x;
+                    const dy = res.y - gameState.player.y;
+                    if (Math.sqrt(dx*dx + dy*dy) < 2000) {
+                        minimapCtx.fillRect(res.x * scale, res.y * scale, 2, 2);
+                    }
+                }
+            });
+            
+            // Draw islands
+            minimapCtx.fillStyle = '#DEB887';
+            gameState.world.islands.forEach(island => {
+                const dx = island.x - gameState.player.x;
+                const dy = island.y - gameState.player.y;
+                if (Math.sqrt(dx*dx + dy*dy) < 2000) {
+                    minimapCtx.beginPath();
+                    minimapCtx.arc(island.x * scale, island.y * scale, island.size * 2, 0, Math.PI * 2);
+                    minimapCtx.fill();
+                }
+            });
+        }
+        
+        function applyWeatherEffects() {
+            if (gameState.weather.type === 'rain') {
+                ctx.strokeStyle = 'rgba(100, 100, 255, 0.5)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < 100; i++) {
+                    const x = Math.random() * canvas.width;
+                    const y = Math.random() * canvas.height;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - 5, y + 20);
+                    ctx.stroke();
+                }
+            }
+            
+            if (gameState.weather.type === 'fog') {
+                ctx.fillStyle = 'rgba(200, 200, 200, 0.3)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+            
+            // Night overlay
+            if (gameState.time.cycle === 'night') {
+                ctx.fillStyle = 'rgba(0, 0, 20, 0.4)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+        
+        // ==================== UI FUNCTIONS ====================
+        function showMessage(text) {
+            const area = document.getElementById('messageArea');
+            const msg = document.createElement('div');
+            msg.className = 'game-message';
+            msg.textContent = text;
+            area.appendChild(msg);
+            
+            setTimeout(() => msg.remove(), 2000);
+        }
+        
+        function togglePause() {
+            gameState.paused = !gameState.paused;
+            document.getElementById('pauseMenu').style.display = gameState.paused ? 'flex' : 'none';
+        }
+        
+        // ==================== SAVE/LOAD SYSTEM ====================
+        function saveGame() {
+            localStorage.setItem('raftSurvivalSave', JSON.stringify(gameState));
+            showMessage('💾 Game Saved! 💾');
+        }
+        
+        function loadGame() {
+            const saved = localStorage.getItem('raftSurvivalSave');
+            if (saved) {
+                gameState = JSON.parse(saved);
+                updateInventoryUI();
+                updateStatusBars();
+                showMessage('📂 Game Loaded! 📂');
+            } else {
+                showMessage('No save found!');
+            }
+        }
+        
+        function resetGame() {
+            localStorage.removeItem('raftSurvivalSave');
+            location.reload();
+        }
+        
+        // ==================== MOBILE TOUCH CONTROLS ====================
+        let touchStartX, touchStartY;
+        
+        canvas.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        });
+        
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const touchX = e.touches[0].clientX;
+            const touchY = e.touches[0].clientY;
+            
+            const dx = touchX - touchStartX;
+            const dy = touchY - touchStartY;
+            
+            if (Math.abs(dx) > Math.abs(dy)) {
+                keys['d'] = dx > 0;
+                keys['a'] = dx < 0;
+                keys['w'] = keys['s'] = false;
+            } else {
+                keys['s'] = dy > 0;
+                keys['w'] = dy < 0;
+                keys['a'] = keys['d'] = false;
+            }
+        });
+        
+        canvas.addEventListener('touchend', () => {
+            keys['w'] = keys['s'] = keys['a'] = keys['d'] = false;
+        });
+        
+        // ==================== BOSS SPAWNING ====================
+        function spawnBoss() {
+            if (!gameState.flags.defeatedShark && Math.random() < 0.001) {
+                spawnEnemy('SHARK');
+                showMessage('🦈 A Shark is approaching! 🦈');
+            }
+            
+            if (gameState.player.level >= 10 && !gameState.flags.defeatedSerpent && Math.random() < 0.0005) {
+                spawnEnemy('SEA_SERPENT');
+                showMessage('🐉 The Sea Serpent appears! 🐉');
+            }
+            
+            if (gameState.player.level >= 20 && !gameState.flags.defeatedKraken && Math.random() < 0.0002) {
+                spawnEnemy('KRAKEN');
+                showMessage('🐙 The Kraken awakens! 🐙');
+            }
+        }
+        
+        // Spawn bosses periodically
+        setInterval(spawnBoss, 1000);
+        
+        // ==================== INITIALIZE GAME ====================
+        init();
+    </script>
+</body>
+</html>
